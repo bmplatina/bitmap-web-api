@@ -552,13 +552,15 @@ router.post(
         [parsedGameId, jwtUser.uid],
       );
 
-      if (checkExisting.length > 0) {
-        return res.status(400).json({ message: "already-exist" });
-      }
-
       const [result] = await bitmapDb.query<ResultSetHeader>(
         "INSERT INTO games_playtime (gameId, uid, playtime) VALUES (?, ?, ?)",
-        [parsedGameId, jwtUser.uid, parsedPlaytime],
+        [
+          checkExisting.length > 0
+            ? parsedPlaytime + checkExisting[0].playtime
+            : parsedGameId,
+          jwtUser.uid,
+          parsedPlaytime,
+        ],
       );
 
       res.json({
