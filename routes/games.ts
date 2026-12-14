@@ -197,12 +197,23 @@ router.get(
   },
 );
 
-// 게임 ID에 맞는 caidx 파일 GET
+// 게임 ID에 맞는 desync 파일 목록 GET
 router.get(
   "/caidx/:gameId/list",
   authMiddleware,
   async (req: Request, res: Response) => {
-    const { gameId } = req.params;
+    // gameId 는 파일 경로에 쓰이므로 정수만 허용 (경로 조작 방지)
+    const gameId = parseGameId(req.params.gameId);
+    if (gameId === null) {
+      return res.status(400).json({ message: "invalid-gameId" });
+    }
+
+    const result: CaidxLists = {
+      folders: [],
+      symlinks: [],
+      files: [],
+      others: [],
+    };
 
     try {
       const fileDirectory = path.join(
@@ -213,13 +224,14 @@ router.get(
         gameId.toString(),
       );
 
-      const entries = await fs.readdir(fileDirectory, { withFileTypes: true });
-      const result: CaidxLists = {
-        folders: [],
-        symlinks: [],
-        files: [],
-        others: [],
-      };
+      let entries;
+      try {
+        entries = await fs.readdir(fileDirectory, { withFileTypes: true });
+      } catch (err: any) {
+        // 아직 업로드된 파일이 없어 폴더가 없는 경우는 빈 목록
+        if (err?.code === "ENOENT") return res.status(200).json(result);
+        throw err;
+      }
 
       entries.forEach((entry) => {
         if (entry.isDirectory()) {

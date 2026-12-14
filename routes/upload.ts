@@ -1,11 +1,8 @@
 import express, { Request, Response } from "express";
-import fs from "fs";
-import path from "path";
 import { uploadGameImage, uploadDesyncFile } from "@/middleware/upload";
 
 import { authMiddleware } from "@/middleware/auth"; // 인증 미들웨어 임포트
 import { User } from "@/config/types";
-import semver from "semver";
 
 const router = express.Router();
 
@@ -40,38 +37,17 @@ router.post("/game/caidx", authMiddleware, (req: Request, res: Response) => {
   const singleUpload = uploadDesyncFile.single("desync");
 
   singleUpload(req, res, (err: any) => {
+    // gameId/platform/version 검증, 중복 확인, 저장 경로 결정은 uploadDesyncFile(multer)에서 처리됨
     if (err) return res.status(400).json({ message: err.message });
-
-    const { gameId, platform, version } = req.body;
-
-    if (!gameId) {
-      return res.status(400).json({ message: "invalid-gameId" });
-    }
-
-    if (platform !== "Windows" || platform !== "macOS") {
-      return res.status(400).json({ message: "invalid-platform" });
-    }
-
-    if (!version) {
-      return res.status(400).json({ message: "invalid-version" });
-    }
-
-    if (!semver.valid(version)) {
-      return res.status(400).json({ message: "invalid-semver-format" });
-    }
 
     if (!req.file) return res.status(400).json({ message: "nothing-uploaded" });
 
-    const fileName = `${platform}_${version}.caidx`;
+    const { gameId } = req.body;
+    const fileName = req.file.filename;
     const relativePath = `uploads/game/caidx/${gameId}/${fileName}`;
-    const absolutePath = path.join(process.cwd(), relativePath);
-
-    if (fs.existsSync(absolutePath)) {
-      return res.status(400).json({ message: "already-exists" });
-    }
 
     const user = (req as any).user as User;
-    // /game/caidx/0/Windows_v1.0.caidx
+    // /game/caidx/1/Windows_v1.0.0.caidx
     return res.status(200).json({
       message: "업로드 성공!",
       filePath: `/${relativePath}`,
